@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Doorline – live bar activity in Manhattan (Mapbox)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@600;800&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.css" rel="stylesheet">
+<script src="https://api.mapbox.com/mapbox-gl-js/v3.9.0/mapbox-gl.js"></script>
+<style>
+:root{--bg:#F3F1F7;--panel:#fff;--ink:#1b1a2e;--mute:#6b6a80;--line:#e1dfea;--map:#F1EEF6;--oland:#E2DFEA;--street:#fff;--park:#c6e2cb;--water:#c3d7ee;--c1:#5d6fa8;--c2:#3f9aa8;--c3:#d9a011;--c4:#e0702a;--c5:#d62f5a;--cu:#a5a3b5;--accent:#3b3fd8;--on:#fff;--star:#d9a011;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0a0c1a;--panel:#181b33;--ink:#eef0ff;--mute:#9a9dc0;--line:#2a2e52;--map:#1b2048;--oland:#141838;--street:#262c5a;--park:#16361f;--water:#0a1427;--c1:#7f90cf;--c2:#5cc0cf;--c3:#f2c53d;--c4:#ff9248;--c5:#ff5c82;--cu:#585c85;--accent:#8f96ff;--on:#0d0f1f;--star:#f2c53d}}
+:root[data-theme="dark"]{--bg:#0a0c1a;--panel:#181b33;--ink:#eef0ff;--mute:#9a9dc0;--line:#2a2e52;--map:#1b2048;--oland:#141838;--street:#262c5a;--park:#16361f;--water:#0a1427;--c1:#7f90cf;--c2:#5cc0cf;--c3:#f2c53d;--c4:#ff9248;--c5:#ff5c82;--cu:#585c85;--accent:#8f96ff;--on:#0d0f1f;--star:#f2c53d}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.4 "Instrument Sans",system-ui,sans-serif;display:flex;justify-content:center;min-height:100vh}
+h1,h2,h3{font-family:"Bricolage Grotesque","Instrument Sans",system-ui,sans-serif;margin:0;letter-spacing:-.01em}
+button,input,select{font:inherit;color:inherit}
+button{cursor:pointer}
+button:focus-visible,input:focus-visible,select:focus-visible,[tabindex]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.app{width:100%;max-width:430px;height:100vh;max-height:900px;display:flex;flex-direction:column;background:var(--panel);overflow:hidden;position:relative}
+@media (min-width:480px){.app{margin:20px 0;height:calc(100vh - 40px);border-radius:28px;border:1px solid var(--line)}}
+header{padding:14px 18px 10px;display:flex;align-items:baseline;justify-content:space-between}
+header h1{font-size:24px;font-weight:800}
+header span{color:var(--mute);font-size:13px}
+.meter{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:0 18px 10px;font-size:13px;color:var(--mute)}.meter b{color:var(--ink)}.meter label{display:flex;gap:6px;align-items:center;cursor:pointer}
+.mapwrap{position:relative;flex:0 0 36%;background:var(--water);border-block:1px solid var(--line)}
+#map{width:100%;height:100%}
+.pin{cursor:pointer}
+.pin text{font-family:"Instrument Sans",sans-serif;font-weight:600;fill:var(--ink);paint-order:stroke;stroke:var(--map);stroke-linejoin:round}
+.hint{position:absolute;left:10px;bottom:10px;background:var(--panel);border:1px solid var(--line);border-radius:99px;padding:4px 10px;font-size:12px;color:var(--mute)}
+.zoom{position:absolute;right:10px;top:10px;display:flex;flex-direction:column;gap:6px}
+.zoom button{width:34px;height:34px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-size:18px;line-height:1}
+.sheet{flex:1;overflow-y:auto;padding:14px 18px 28px}
+.zoom{top:92px}
+.mk{display:block;width:24px;height:24px;border-radius:50%;border:3px solid var(--panel);box-shadow:0 1px 5px rgba(0,0,0,.45);cursor:pointer;padding:0;transition:transform .15s}
+.mk.sel{transform:scale(1.35);border-color:var(--ink)}
+.me{width:16px;height:16px;border-radius:50%;background:var(--accent);border:3px solid #fff;box-shadow:0 0 0 6px rgba(59,63,216,.25)}
+.nomap{display:flex;height:100%;align-items:center;justify-content:center;text-align:center;padding:24px;color:var(--mute);background:var(--bg)}
+@media (prefers-reduced-motion:reduce){.mk{transition:none}}
+.mapwrap{min-height:0}.app.full .sheet{display:none}.app.full .mapwrap{flex:1 1 auto}
+.fab{position:absolute;left:10px;top:10px;display:flex;gap:6px}.app:not(.full) .fab{display:none}.fab button{border:1px solid var(--line);background:var(--panel);border-radius:99px;padding:8px 14px;font-weight:600;box-shadow:0 1px 4px rgba(0,0,0,.15)}
+.top{display:flex;gap:8px;justify-content:space-between;align-items:center;margin-bottom:12px}
+.seg{display:flex;gap:6px}
+.seg button,.chip{border:1px solid var(--line);background:transparent;border-radius:99px;padding:7px 14px;font-weight:500}
+.seg button[aria-pressed=true],.chip[aria-pressed=true]{background:var(--ink);color:var(--panel);border-color:var(--ink)}
+.add{border:1px dashed var(--accent);color:var(--accent);background:transparent;border-radius:99px;padding:7px 12px;font-weight:600;white-space:nowrap}
+.row{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--line);padding:12px 0}
+.dotl{width:14px;height:14px;border-radius:50%;flex:none}
+.row .nm{font-weight:600}
+.row .sub{color:var(--mute);font-size:13px}
+.row .r{margin-left:auto;text-align:right;font-size:13px;color:var(--mute);white-space:nowrap}
+.row .r b{display:block;color:var(--ink);font-size:14px}
+.new{font-size:11px;background:var(--accent);color:var(--on);border-radius:99px;padding:1px 7px;margin-left:6px;vertical-align:1px}
+.stars{color:var(--star);letter-spacing:1px}
+.back{background:none;border:0;padding:0 0 10px;color:var(--mute);font-weight:500}
+.big{font-size:30px;font-weight:800;line-height:1.1;margin:2px 0 4px}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:16px 0}
+.stat{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat small{color:var(--mute);display:block}
+.stat b{font-size:16px}
+.stat i{font-style:normal;color:var(--mute);font-size:12px;display:block}
+.dim{color:var(--mute);opacity:.5}
+.btn{width:100%;border:0;border-radius:14px;padding:14px;background:var(--accent);color:var(--on);font-weight:600;font-size:16px}
+.btn:disabled{background:var(--line);color:var(--mute);cursor:not-allowed}
+.note{color:var(--mute);font-size:13px;margin:8px 0 0;text-align:center}
+.rep{display:flex;gap:10px;padding:9px 0;border-bottom:1px solid var(--line);font-size:14px}
+.rep time{margin-left:auto;color:var(--mute);white-space:nowrap}
+fieldset{border:0;padding:0;margin:0 0 20px}
+legend{font-weight:600;margin-bottom:8px;padding:0}
+legend span{color:var(--mute);font-weight:400}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.scale{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}
+.scale .chip{border-radius:10px;padding:9px 0;text-align:center}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mute);margin-top:5px}
+.verified{display:flex;gap:8px;align-items:center;background:var(--bg);border-radius:10px;padding:8px 12px;font-size:13px;color:var(--mute);margin-bottom:16px}
+.sec{font-size:13px;color:var(--mute);margin:4px 0 14px;border-top:1px solid var(--line);padding-top:14px}
+.field{width:100%;border:1px solid var(--line);background:var(--bg);border-radius:10px;padding:11px 12px}
+.money{display:flex;align-items:center;gap:10px}
+.money .field{width:110px}
+input[type=range]{width:100%;accent-color:var(--accent)}
+.lock{font-size:34px;margin:6px 0}
+.perm,.signup{position:absolute;inset:0;background:var(--panel)}
+.perm{z-index:5;display:flex;flex-direction:column;justify-content:center;padding:28px;gap:12px}
+.signup{z-index:6;overflow-y:auto;padding:26px 22px 32px}
+.perm[hidden],.signup[hidden],.locbar[hidden]{display:none}
+.perm h2{font-size:26px}.perm p{color:var(--mute);margin:0}.perm .pin2{font-size:44px}
+.ghost{background:none;border:0;color:var(--mute);padding:10px;font-weight:500}
+.locbar{margin:0 18px 10px;padding:8px 12px;border-radius:10px;background:var(--bg);font-size:13px;color:var(--mute);display:flex;gap:12px;flex-wrap:wrap;align-items:center}.locbar button{background:none;border:0;color:var(--accent);font-weight:600;padding:0}
+.signup h2{font-size:28px;margin-bottom:6px}
+.signup .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.signup label{display:block;font-weight:600;font-size:14px;margin-bottom:6px}
+.signup label span{color:var(--mute);font-weight:400}
+.signup .f{margin-bottom:14px}
+.err{color:var(--c5);font-size:14px;margin:0 0 12px}
+.toast{position:absolute;left:50%;bottom:22px;transform:translateX(-50%);background:var(--ink);color:var(--panel);padding:10px 16px;border-radius:99px;font-weight:500;transition:opacity .25s;opacity:0;pointer-events:none;white-space:nowrap;z-index:9}
+.toast.on{opacity:1}
+@media (prefers-reduced-motion:reduce){.toast{transition:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>Doorline</h1><span id="sub">Manhattan · sample data</span></header>
+  <div class="meter"><b id="vleft"></b><label><input type="checkbox" id="demo" checked> Skip 100 m check (demo)</label></div>
+  <div class="locbar" id="locbar" hidden>Location is off, so you can’t report. <button data-loc="allow">Turn on</button><button data-loc="demo">Use demo location</button></div>
+  <div class="mapwrap"><div id="map" role="region" aria-label="Map of Manhattan with bars"></div>
+    <div class="fab"><button data-act="openlist">☰ All bars</button><button data-act="addbar">+ Add a bar</button></div>
+    <div class="zoom"><button data-z="me" aria-label="Center on my location">◎</button></div>
+    </div>
+  <main class="sheet" id="sheet"></main>
+
+  <div class="signup" id="signup">
+    <h2>Create your account</h2>
+    <p style="color:var(--mute);margin:0 0 18px">Prototype only: nothing you type here is sent or saved, so use made-up info.</p>
+    <div class="f"><label for="s-name">First name</label><input class="field" id="s-name" autocomplete="given-name"></div>
+    <div class="f"><label for="s-email">Email</label><input class="field" id="s-email" type="email" autocomplete="email"></div>
+    <div class="f"><label for="s-pw">Password</label><input class="field" id="s-pw" type="password" autocomplete="new-password" placeholder="At least 8 characters"></div>
+    <div class="two f"><div><label for="s-age">Age</label><input class="field" id="s-age" type="number" min="1" max="120" inputmode="numeric"></div>
+      <div><label for="s-gender">Gender</label><select class="field" id="s-gender"><option value="">Select</option><option>Woman</option><option>Man</option><option>Non-binary</option><option>Prefer not to say</option></select></div></div>
+    <div class="f"><label for="s-work">Working status</label><select class="field" id="s-work"><option value="">Select</option><option>Working full-time</option><option>Working part-time</option><option>Self-employed</option><option>Student</option><option>Between jobs</option><option>Retired</option><option>Prefer not to say</option></select></div>
+    <div class="sec" style="margin-top:20px">Your New York favorites <span style="color:var(--mute)">(optional)</span></div>
+    <div class="f"><label for="s-bar">Favorite bar</label><input class="field" id="s-bar" list="barlist" autocomplete="off"></div>
+    <div class="f"><label for="s-club">Favorite club</label><input class="field" id="s-club" autocomplete="off"></div>
+    <div class="f"><label for="s-store">Favorite liquor store</label><input class="field" id="s-store" autocomplete="off"></div>
+    <div class="f"><label for="s-how">How did you find out about Doorline?</label><select class="field" id="s-how"><option value="">Select</option><option>A friend told me</option><option>Instagram</option><option>TikTok</option><option>Reddit</option><option>Google search</option><option>Flyer or poster</option><option>An ad</option><option>Other</option></select></div>
+    <datalist id="barlist"></datalist>
+    <p class="err" id="s-err" role="alert"></p>
+    <button class="btn" id="s-go">Create account</button>
+    <p class="note">You must be 18 or older to use Doorline.</p>
+  </div>
+
+  <div class="perm" id="perm" role="dialog" aria-labelledby="permT" hidden>
+    <div class="pin2">📍</div><h2 id="permT">Allow Doorline to use your location?</h2>
+    <p>We use it to confirm you’re at the bar before you post a report, which keeps reports honest. Your location is only checked while you use the app and is never shown to other people.</p>
+    <button class="btn" data-loc="allow" style="margin-top:8px">Allow location</button>
+    <button class="ghost" data-loc="later">Not now</button>
+  </div>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script>
+/* ===== CONFIG ===== */
+const MAPBOX_TOKEN='pk.eyJ1IjoiaXNmMTYiLCJhIjoiY214djYydTE2MHp2MTJ5b2RiaDRxdTQycyJ9.4oghv-uVA4W0Oe7zI15j4A';   // public token (pk.…); restrict it to your site’s URL in the Mapbox dashboard
+const VENUES_URL='';                                 // e.g. '/api/venues' — leave empty to use the sample bars below
+const ACT=['Dead','Quiet','Steady','Busy','Packed'], LINE=['No line','Under 10 min','10–30 min','30+ min'];
+const IDL=['Rarely checked','Glanced at','Checked','Careful','Scanned & kept'];
+const S=(act,line,cover,ago,id,dr,rt,w)=>({act,line,cover,ago,id,dr,rt,w});
+const B=(id,name,hood,lat,lng,reports)=>({id:String(id),name,hood,lat,lng,reports});
+const bars=[
+ B(1,'The Velvet Anchor','East Village',40.7265,-73.9815,[S(5,3,20,6,4,4,5,60),S(5,2,20,14,4,4,4,55),S(4,2,null,40,null,3,4,null)]),
+ B(2,'Low Tide','East Village',40.7290,-73.9850,[S(3,0,null,9,2,2,4,45),S(3,1,null,25,1,2,5,40)]),
+ B(3,'Marlowe’s','NoHo',40.7270,-73.9930,[S(2,0,0,12,1,1,4,35),S(3,0,0,31,2,1,3,40)]),
+ B(4,'Paper Moon Lounge','Bowery',40.7220,-73.9930,[S(5,1,15,4,5,5,4,70),S(4,2,15,18,4,4,5,65)]),
+ B(5,'Hex Room','Lower East Side',40.7195,-73.9880,[S(5,3,30,3,5,5,4,50),S(5,3,30,11,5,5,5,55),S(4,2,20,35,4,4,4,50)]),
+ B(6,'Corner Pocket','Lower East Side',40.7205,-73.9865,[S(3,1,10,20,3,3,3,50)]),
+ B(7,'Nine Lives','Greenwich Village',40.7330,-74.0030,[S(1,0,null,120,2,2,3,null)]),
+ B(8,'Saint Cecilia’s','West Village',40.7340,-74.0050,[S(2,0,null,55,2,3,4,40),S(1,0,null,70,null,null,null,null)]),
+ B(9,'Gold Standard','Chelsea',40.7440,-74.0045,[S(4,2,10,8,3,4,4,45),S(3,1,10,30,3,4,4,50)]),
+ B(10,'Kingfisher','Hell’s Kitchen',40.7640,-73.9900,[S(3,0,null,15,2,3,3,40)]),
+ B(11,'The Understudy','Midtown',40.7580,-73.9870,[S(5,3,25,5,4,5,3,55),S(4,2,25,22,4,5,2,50)]),
+ B(12,'Blue Heron','Upper East Side',40.7740,-73.9560,[S(2,0,0,10,2,3,4,45)]),
+ B(13,'Copper & Rye','Upper West Side',40.7870,-73.9760,[]),
+ B(14,'Mercer Street Social','SoHo',40.7235,-74.0000,[S(4,1,20,7,3,5,4,60)]),
+ B(15,'Harlem Hall','Harlem',40.8120,-73.9460,[S(3,0,null,26,1,2,5,50)]),
+ B(16,'Fulton Row','Financial District',40.7080,-74.0090,[S(2,0,null,60,2,3,3,35)]),
+ B(17,'Gramercy Arms','Gramercy',40.7370,-73.9860,[S(3,1,null,13,3,3,4,40)])
+];
+let nextId=18, you={lat:40.7258,lng:-73.9840}, sortBy='busy', view='list', current=null, draft={}, nb={name:'',hood:''}, views=3, viewed=new Set(), demo=true, loc='ask', acct=null;
+let listOpen=false;
+const locked=b=>views===0&&!viewed.has(b.id);
+const byId=id=>bars.find(b=>String(b.id)===String(id));
+const dist=b=>{const R=6371000,k=Math.PI/180,dLa=(b.lat-you.lat)*k,dLn=(b.lng-you.lng)*k,a=Math.sin(dLa/2)**2+Math.cos(you.lat*k)*Math.cos(b.lat*k)*Math.sin(dLn/2)**2;return Math.round(2*R*Math.asin(Math.sqrt(a)));};
+const canReport=b=>loc==='granted'&&(demo||dist(b)<=100);
+const $=s=>document.querySelector(s);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const agoText=m=>m<1?'just now':m<60?m+' min ago':Math.round(m/60)+' hr ago';
+const fmtDist=m=>m<1000?m+' m':(m/1609).toFixed(1)+' mi';
+const stars=n=>{const k=Math.round(n);return '★'.repeat(k)+'☆'.repeat(5-k)};
+const gcd=(a,b)=>b?gcd(b,a%b):a;
+const fmtW=p=>{let t=`${p}% women · ${100-p}% men`;if(p>0&&p<100){const g=gcd(p,100-p);t+=` (≈ ${p/g} girls : ${(100-p)/g} guys)`}return t};
+function wmean(rs,f){let w=0,s=0;rs.forEach(x=>{if(x[f]!=null){const k=1/(1+x.ago/30);w+=k;s+=k*x[f]}});return w?s/w:null}
+function mean(rs,f){const v=rs.map(x=>x[f]).filter(x=>x!=null);return v.length?v.reduce((a,b)=>a+b,0)/v.length:null}
+function status(b){ // tonight’s numbers: last 90 min only, newer reports count more
+  const r=b.reports.filter(x=>x.ago<=90); if(!r.length) return null;
+  const cov=r.filter(x=>x.cover!=null).sort((a,c)=>a.ago-c.ago)[0];
+  return {act:wmean(r,'act'),line:wmean(r,'line'),w:wmean(r,'w'),n:r.length,ago:Math.min(...r.map(x=>x.ago)),cover:cov};
+}
+function lasting(b){ // slow-changing: all-time averages
+  return {id:mean(b.reports,'id'),dr:mean(b.reports,'dr'),rt:mean(b.reports,'rt'),nrt:b.reports.filter(x=>x.rt!=null).length};
+}
+const col=s=>s&&s.act!=null?`var(--c${Math.round(s.act)})`:'var(--cu)';
+const coverText=c=>c?(c.cover===0?'Free':'$'+c.cover)+' · '+agoText(c.ago):'No recent reports';
+
+/* ---------- map (Mapbox GL JS) ---------- */
+let map=null,ready=false,meMarker=null,youReal=false;
+const markers=new Map();
+const inNYC=(la,ln)=>la>40.68&&la<40.92&&ln>-74.05&&ln<-73.85;
+function ring(lat,lng,r=100){const pts=[];for(let i=0;i<=48;i++){const a=i/48*2*Math.PI;pts.push([lng+(r*Math.cos(a))/(111320*Math.cos(lat*Math.PI/180)),lat+(r*Math.sin(a))/111000]);}return{type:'Feature',geometry:{type:'Polygon',coordinates:[pts]}};}
+function initMap(){
+  if(typeof mapboxgl==='undefined'||MAPBOX_TOKEN.includes('YOUR_')){
+    $('#map').innerHTML='<div class="nomap">Add your Mapbox public token to MAPBOX_TOKEN at the top of the script to load the map.</div>';return;}
+  mapboxgl.accessToken=MAPBOX_TOKEN;
+  const dark=matchMedia('(prefers-color-scheme: dark)').matches;
+  map=new mapboxgl.Map({container:'map',style:dark?'mapbox://styles/mapbox/dark-v11':'mapbox://styles/mapbox/light-v11',
+    center:[-73.9712,40.7831],zoom:11.3,minZoom:9,maxBounds:[[-74.5,40.45],[-73.5,41.05]]});
+  map.addControl(new mapboxgl.NavigationControl({showCompass:false}),'top-right');
+  map.on('load',()=>{
+    map.addSource('zone',{type:'geojson',data:{type:'FeatureCollection',features:[]}});
+    map.addLayer({id:'zone-fill',type:'fill',source:'zone',paint:{'fill-color':'#3b3fd8','fill-opacity':0.12}});
+    map.addLayer({id:'zone-line',type:'line',source:'zone',paint:{'line-color':'#3b3fd8','line-width':1.5,'line-dasharray':[2,2]}});
+    ready=true;drawMap();
+  });
+  map.on('click',e=>{ if(loc==='granted'&&!youReal){you={lat:e.lngLat.lat,lng:e.lngLat.lng};render();} }); // demo location: tap to move
+  new ResizeObserver(()=>map.resize()).observe($('#map'));
+  drawMap();
+}
+function drawMap(){
+  if(!map) return;
+  markers.forEach((m,id)=>{if(!byId(id)){m.remove();markers.delete(id);}});
+  bars.forEach(b=>{
+    let m=markers.get(b.id);
+    if(!m){
+      const w=document.createElement('div'),btn=document.createElement('button');
+      btn.className='mk';w.appendChild(btn);
+      btn.addEventListener('click',ev=>{ev.stopPropagation();openBar(b.id);});
+      m=new mapboxgl.Marker({element:w}).setLngLat([b.lng,b.lat]).addTo(map);m.btn=btn;markers.set(b.id,m);
+    }
+    const lk=locked(b),st=lk?null:status(b);
+    m.btn.style.background=col(st);m.btn.style.opacity=st?1:.6;m.btn.title=b.name;
+    m.btn.classList.toggle('sel',current===b.id);
+    m.btn.setAttribute('aria-label',`${b.name}, ${lk?'locked':st?ACT[Math.round(st.act)-1]:'no recent reports'}`);
+  });
+  if(loc==='granted'){
+    if(!meMarker){const d=document.createElement('div');d.className='me';meMarker=new mapboxgl.Marker({element:d}).setLngLat([you.lng,you.lat]).addTo(map);}
+    meMarker.setLngLat([you.lng,you.lat]);
+  } else if(meMarker){meMarker.remove();meMarker=null;}
+  if(ready) map.getSource('zone').setData(loc==='granted'?ring(you.lat,you.lng):{type:'FeatureCollection',features:[]});
+}
+function flyTo(id){const b=byId(id);if(map&&b)map.easeTo({center:[b.lng,b.lat],zoom:Math.max(map.getZoom(),14),duration:600});}
+document.querySelector('.fab').addEventListener('click',e=>{
+  const a=e.target.closest('button')?.dataset.act;
+  if(a==='openlist'){listOpen=true;view='list';render();}
+  else if(a==='addbar'){nb={name:'',hood:''};view='add';render();}
+});
+document.querySelector('.zoom').addEventListener('click',()=>{if(map)map.flyTo({center:[you.lng,you.lat],zoom:15});});
+/* venues from your database (see venues-endpoint.js for the expected JSON) */
+const fromRow=v=>({id:String(v.id),name:v.name,hood:v.neighborhood||'',lat:+v.lat,lng:+v.lng,
+  reports:(v.reports||[]).map(r=>({act:r.activity,line:r.line??null,cover:r.cover??null,ago:Math.max(0,(Date.now()-new Date(r.created_at))/60000),id:r.id_strictness??null,dr:r.drink_price??null,rt:r.rating??null,w:r.women_pct??null}))});
+async function loadVenues(){
+  if(!VENUES_URL) return;
+  try{
+    const res=await fetch(VENUES_URL,{headers:{Accept:'application/json'}});
+    if(!res.ok) throw new Error(res.status);
+    const rows=await res.json();
+    bars.length=0;rows.forEach(v=>bars.push(fromRow(v)));
+    $('#barlist').innerHTML=bars.map(b=>`<option value="${esc(b.name)}">`).join('');
+    render();
+  }catch(err){toast('Couldn’t load venues. Showing sample data.');}
+}
+
+/* ---------- sheet views ---------- */
+function sorted(){
+  const key=x=>!x.s?-1:sortBy==='busy'?x.s.act*10+(x.s.line??1.5):(3-(x.s.line??1.5))*10+(5-x.s.act);
+  return bars.map(b=>({b,s:locked(b)?null:status(b),l:lasting(b),lk:locked(b)})).sort((p,q)=>key(q)-key(p));
+}
+function renderList(){
+  $('#sheet').innerHTML=`<button class="back" data-act="closelist">‹ Back to map</button><div class="top"><div class="seg" role="group" aria-label="Sort bars">
+    <button aria-pressed="${sortBy==='busy'}" data-sort="busy">Busiest</button>
+    <button aria-pressed="${sortBy==='line'}" data-sort="line">Shortest line</button></div>
+    <button class="add" data-act="add">+ Add a bar</button></div>`+
+  sorted().map(({b,s,l,lk})=>`<button class="row" data-id="${b.id}"><span class="dotl" style="background:${col(s)};opacity:${s?1:.55}"></span>
+    <span><span class="nm">${esc(b.name)}</span>${b.isNew?'<span class="new">New</span>':''}<br><span class="sub">${lk?'🔒 Locked':l.rt!=null?`<span class="stars">★</span> ${l.rt.toFixed(1)}`:'Not rated'} · ${esc(b.hood)} · ${fmtDist(dist(b))}</span></span>
+    <span class="r"><b>${lk?'Report to unlock':s?ACT[Math.round(s.act)-1]+(s.line!=null?' · '+LINE[Math.round(s.line)]:''):'No recent reports'}</b>${lk?'':s?agoText(s.ago):'Be the first'}</span></button>`).join('');
+}
+function renderDetail(){
+  const b=byId(current), s=status(b), l=lasting(b), d=dist(b), ok=canReport(b);
+  const dollars=n=>n==null?'–':'$'.repeat(Math.round(n))+`<span class="dim">${'$'.repeat(5-Math.round(n))}</span>`;
+  const reps=b.reports.slice().sort((p,q)=>p.ago-q.ago).slice(0,6).map(r=>
+   `<div class="rep"><span class="dotl" style="background:var(--c${r.act})"></span><span>${ACT[r.act-1]}${r.line!=null?' · '+LINE[r.line]:''}${r.cover!=null?' · '+(r.cover===0?'Free':'$'+r.cover):''}${r.rt!=null?` · <span class="stars">★</span>${r.rt}`:''}</span><time>${agoText(r.ago)}</time></div>`).join('');
+  $('#sheet').innerHTML=`<button class="back" data-act="back">‹ All bars</button>
+   <h2 style="font-size:22px">${esc(b.name)}</h2><div style="color:var(--mute)">${esc(b.hood)} · ${fmtDist(d)} away</div>
+   <div class="big" style="color:${col(s)}">${s?`${ACT[Math.round(s.act)-1]} · ${s.act.toFixed(1)}/5`:'No recent reports'}</div>
+   <div style="color:var(--mute)">${s?`${s.n} report${s.n>1?'s':''} in the last 90 min · updated ${agoText(s.ago)}`:'Activity, line and cover fade after 90 minutes.'}</div>
+   <div class="stats">
+    <div class="stat"><small>Line</small><b>${s&&s.line!=null?LINE[Math.round(s.line)]:'–'}</b></div>
+    <div class="stat"><small>Cover</small><b>${coverText(s&&s.cover)}</b></div>
+    <div class="stat"><small>ID check</small><b>${l.id!=null?Math.round(l.id)+'/5':'–'}</b>${l.id!=null?`<i>${IDL[Math.round(l.id)-1]}</i>`:''}</div>
+    <div class="stat"><small>Drink prices</small><b>${dollars(l.dr)}</b></div>
+    <div class="stat"><small>Women : men</small><b>${s&&s.w!=null?Math.round(s.w)+'% women':'–'}</b>${s&&s.w!=null?`<i>${100-Math.round(s.w)}% men</i>`:''}</div>
+    <div class="stat"><small>Overall rating</small><b>${l.rt!=null?`<span class="stars">★</span> ${l.rt.toFixed(1)}`:'–'}</b>${l.nrt?`<i>${l.nrt} rating${l.nrt>1?'s':''}</i>`:''}</div></div>
+   <button class="btn" data-act="report" ${ok?'':'disabled'}>Report what you see</button>
+   <p class="note">${ok?(d<=100?'Location verified — you’re inside the 100 m report zone.':'Demo mode: location check skipped.'):loc!=='granted'?'Turn on location to report.':'Move within 100 m to report. Tap the map to move yourself.'}</p>
+   <h3 style="font-size:16px;margin:20px 0 4px">Recent reports</h3>${reps||'<p class="note">Nothing yet.</p>'}`;
+}
+function scale(k,labels,lo,hi){return `<div class="scale">`+labels.map((t,i)=>`<button class="chip" data-set="${k}" data-v="${i+1}" aria-pressed="${draft[k]===i+1}" aria-label="${i+1} of 5">${t}</button>`).join('')+`</div><div class="ends"><span>${lo}</span><span>${hi}</span></div>`}
+function renderReport(){
+  const b=byId(current), keep=$('#sheet').scrollTop;
+  $('#sheet').innerHTML=`<button class="back" data-act="detail">‹ ${esc(b.name)}</button>
+   <h2 style="font-size:22px;margin-bottom:12px">What’s it like right now?</h2>
+   <div class="verified">📍 ${dist(b)<=100?'Location verified':'Demo: location check skipped'} · ${fmtDist(dist(b))} from the door</div>
+   <fieldset><legend>Activity level</legend>${scale('act',['1','2','3','4','5'],'1 · Dead','5 · Packed')}</fieldset>
+   <fieldset><legend>Line outside <span>(optional)</span></legend><div class="chips">${LINE.map((t,i)=>`<button class="chip" data-set="line" data-v="${i}" aria-pressed="${draft.line===i}">${t}</button>`).join('')}</div></fieldset>
+   <fieldset><legend>Cover charge <span>(optional)</span></legend><div class="money"><button class="chip" data-set="cover" data-v="0" aria-pressed="${draft.cover===0}">Free</button><span>or $</span><input class="field" type="number" min="0" max="500" inputmode="numeric" placeholder="Amount" data-f="cover" value="${draft.cover==null?'':draft.cover}" aria-label="Cover in dollars"></div></fieldset>
+   <fieldset><legend>Women vs. men <span>(optional estimate)</span></legend><input type="range" min="0" max="100" step="5" value="${draft.women??50}" data-f="women" aria-label="Percent women"><div class="ends"><span>All men</span><span id="wOut">${draft.women==null?'Drag to estimate':fmtW(draft.women)}</span><span>All women</span></div></fieldset>
+   <div class="sec">Good to know — these change slowly, so they stay on the bar’s page.</div>
+   <fieldset><legend>ID strictness <span>(optional)</span></legend>${scale('id',['1','2','3','4','5'],'1 · Don’t check','5 · Scan &amp; keep ID')}</fieldset>
+   <fieldset><legend>Drink prices <span>(optional)</span></legend>${scale('dr',['$','$$','$$$','$$$$','$$$$$'],'Cheap','Pricey')}</fieldset>
+   <fieldset><legend>Overall rating <span>(optional)</span></legend>${scale('rt',['★','★★','★★★','★★★★','★★★★★'],'Skip it','Love it')}</fieldset>
+   <button class="btn" data-act="submit" ${draft.act!=null?'':'disabled'}>Post report</button>
+   <p class="note">Only activity is required. Reports are anonymous.</p>`;
+  $('#sheet').scrollTop=keep;
+}
+function renderAdd(){
+  $('#sheet').innerHTML=`<button class="back" data-act="back">‹ All bars</button>
+   <h2 style="font-size:22px;margin-bottom:6px">Add a missing bar</h2>
+   <p style="color:var(--mute);margin:0 0 16px">The pin drops where you’re standing now. Move yourself on the map first if it’s off.</p>
+   <fieldset><legend>Bar name</legend><input class="field" data-f="bname" maxlength="60" value="${esc(nb.name)}" placeholder="e.g. The Rusty Compass" autocomplete="off"></fieldset>
+   <fieldset><legend>Neighborhood or cross street <span>(optional)</span></legend><input class="field" data-f="bhood" maxlength="60" value="${esc(nb.hood)}" placeholder="e.g. East 9th St" autocomplete="off"></fieldset>
+   <button class="btn" id="addBtn" data-act="addsubmit" ${nb.name.trim()?'':'disabled'}>Add bar here</button>
+   <p class="note">You can report on it right after adding it.</p>`;
+}
+function renderGate(){const b=byId(current),ok=canReport(b);
+  $('#sheet').innerHTML=`<button class="back" data-act="back">‹ All bars</button>
+   <div class="lock">🔒</div><h2 style="font-size:22px">${esc(b.name)} is locked</h2>
+   <p style="color:var(--mute);margin:8px 0 18px">You’ve used your free bar views. Report what you see at ${esc(b.name)} to unlock it, plus 2 more bar views.</p>
+   <button class="btn" data-act="report" ${ok?'':'disabled'}>Report to unlock</button>
+   <p class="note">${ok?(dist(b)<=100?'Location verified.':'Demo mode: location check skipped.'):loc!=='granted'?'Turn on location to report.':'Get within 100 m of '+esc(b.name)+' to report. Tap the map to move yourself.'}</p>`;}
+function updateMeter(){$('#locbar').hidden=loc!=='denied'||!acct;$('#vleft').textContent=views>0?`${views} free bar view${views>1?'s':''} left`:'No views left · report to unlock more';}
+function render(){
+  $('.app').classList.toggle('full',view==='list'&&!listOpen);drawMap();updateMeter();
+  $('#signup').hidden=!!acct;$('#perm').hidden=!acct||loc!=='ask';
+  $('#sub').textContent=acct?`Hi, ${acct.name}`:'Manhattan · sample data';
+  ({list:renderList,detail:renderDetail,report:renderReport,add:renderAdd,gate:renderGate})[view]();
+}
+function toast(t){const e=$('#toast');e.textContent=t;e.classList.add('on');setTimeout(()=>e.classList.remove('on'),2400);}
+function openBar(id){current=id;
+  if(!viewed.has(id)){if(views>0){views--;viewed.add(id);}else{view='gate';flyTo(id);render();$('#sheet').scrollTop=0;return;}}
+  view='detail';flyTo(id);render();$('#sheet').scrollTop=0;}
+
+/* ---------- events ---------- */
+$('#sheet').addEventListener('click',e=>{
+  const t=e.target.closest('button'); if(!t||t.disabled) return;
+  const a=t.dataset.act;
+  if(t.dataset.sort){sortBy=t.dataset.sort;render();}
+  else if(t.dataset.id) openBar(t.dataset.id);
+  else if(t.dataset.set){const k=t.dataset.set,v=+t.dataset.v;draft[k]=draft[k]===v?undefined:v;render();}
+  else if(a==='back'){view='list';current=null;render();}
+  else if(a==='closelist'){listOpen=false;render();}
+  else if(a==='detail'){view=viewed.has(current)?'detail':'gate';render();}
+  else if(a==='report'){draft={};view='report';render();}
+  else if(a==='add'){nb={name:'',hood:''};view='add';render();}
+  else if(a==='addsubmit'){
+    const b={id:String(nextId++),name:nb.name.trim(),hood:nb.hood.trim()||'Added by you',lat:you.lat,lng:you.lng,reports:[],isNew:true};
+    bars.push(b);viewed.add(b.id);current=b.id;view='detail';render();toast('Bar added. Be the first to report!');}
+  else if(a==='submit'){
+    const n=v=>v===undefined?null:v;
+    byId(current).reports.push({act:draft.act,line:n(draft.line),cover:n(draft.cover),ago:0,id:n(draft.id),dr:n(draft.dr),rt:n(draft.rt),w:n(draft.women)});
+    viewed.add(current);views+=2;view='detail';render();toast('Report posted. You unlocked 2 more bar views.');}
+});
+$('#sheet').addEventListener('input',e=>{
+  const f=e.target.dataset.f; if(!f) return;
+  if(f==='cover') draft.cover=e.target.value===''?undefined:Math.max(0,+e.target.value);
+  else if(f==='women'){draft.women=+e.target.value;$('#wOut').textContent=fmtW(draft.women);}
+  else if(f==='bname'){nb.name=e.target.value;$('#addBtn').disabled=!nb.name.trim();}
+  else if(f==='bhood') nb.hood=e.target.value;
+  if(f==='cover'){const c=document.querySelector('[data-set="cover"]');if(c)c.setAttribute('aria-pressed',draft.cover===0);}
+});
+function askLoc(){
+  if(!navigator.geolocation){loc='denied';render();return;}
+  let first=true;
+  navigator.geolocation.watchPosition(p=>{
+    you={lat:p.coords.latitude,lng:p.coords.longitude};youReal=true;loc='granted';render();
+    if(first){first=false;
+      if(inNYC(you.lat,you.lng)){toast('Location on');if(map)map.flyTo({center:[you.lng,you.lat],zoom:14.5});}
+      else toast('Location on. You’re outside Manhattan, so reports need demo mode.');}
+  },()=>{loc='denied';render();},{enableHighAccuracy:true,timeout:10000,maximumAge:30000});
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-loc]'); if(!t) return; const k=t.dataset.loc;
+  if(k==='allow') askLoc();
+  else if(k==='later'){loc='denied';render();}
+  else if(k==='demo'){loc='granted';youReal=false;render();toast('Using a demo location (prototype only)');}
+});
+$('#demo').addEventListener('change',e=>{demo=e.target.checked;render();});
+$('#s-go').addEventListener('click',()=>{
+  const v=id=>$('#'+id).value.trim(), err=[], age=+v('s-age');
+  if(!v('s-name')) err.push('Enter your first name.');
+  if(!/^\S+@\S+\.\S+$/.test(v('s-email'))) err.push('Enter a valid email address.');
+  if($('#s-pw').value.length<8) err.push('Use a password with at least 8 characters.');
+  if(!age) err.push('Enter your age.'); else if(age<18) err.push('You must be 18 or older to use Doorline.');
+  if(!v('s-gender')) err.push('Choose a gender option.');
+  if(!v('s-work')) err.push('Choose your working status.');
+  if(!v('s-how')) err.push('Tell us how you found Doorline.');
+  $('#s-err').innerHTML=err.join('<br>');
+  if(err.length) return;
+  acct={name:v('s-name'),email:v('s-email'),age,gender:v('s-gender'),work:v('s-work'),favBar:v('s-bar'),favClub:v('s-club'),favStore:v('s-store'),how:v('s-how')};
+  $('#s-pw').value='';render();toast('Welcome to Doorline, '+acct.name+'!');
+});
+$('#barlist').innerHTML=bars.map(b=>`<option value="${esc(b.name)}">`).join('');
+render();initMap();loadVenues();
+</script>
+</body>
+</html>
